@@ -75,6 +75,7 @@ const groupBattleSchema = new mongoose.Schema(
     hostId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     hostName: String,
     teamSize: { type: Number, default: 2, min: 1, max: 3 },
+    teamSizeB: { type: Number, default: null, min: 1, max: 3 },
     dungeonId: { type: String, default: null },
     floor: { type: Number, default: 0 },
     totalFloors: { type: Number, default: 0 },
