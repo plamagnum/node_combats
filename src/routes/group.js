@@ -23,6 +23,7 @@ router.param('id', (req, res, next, id) =>
 const createSchema = z.object({
   mode: z.enum(['pvp', 'dungeon']),
   teamSize: z.number().int().min(1).max(3).default(2),
+  teamSizeB: z.number().int().min(1).max(3).optional(),
   dungeonId: z.string().max(40).optional(),
 });
 const joinSchema = z.object({ team: z.enum(['A', 'B']).optional() });
@@ -43,6 +44,7 @@ function view(b, userId) {
     hostId: b.hostId,
     hostName: b.hostName,
     teamSize: b.teamSize,
+    teamSizeB: b.teamSizeB ?? b.teamSize,
     dungeonId: b.dungeonId,
     dungeonName: b.dungeonId ? getDungeon(b.dungeonId)?.name : null,
     floor: b.floor,
@@ -128,7 +130,7 @@ router.get('/state', async (req, res) => {
 
 router.post('/lobbies', validate(createSchema), async (req, res) => {
   try {
-    const { mode, teamSize, dungeonId } = req.body;
+    const { mode, teamSize, teamSizeB, dungeonId } = req.body;
     const reason = await busyReason(req.user);
     if (reason) return res.status(400).json({ error: reason });
     if (req.user.hp <= 0) return res.status(400).json({ error: "Спочатку відновіть здоров'я" });
@@ -149,6 +151,7 @@ router.post('/lobbies', validate(createSchema), async (req, res) => {
       hostId: req.user._id,
       hostName: req.user.username,
       teamSize: size,
+      teamSizeB: mode === 'pvp' ? (teamSizeB ?? size) : size,
       dungeonId: dungeon ? dungeon.id : null,
       totalFloors: dungeon ? dungeon.floors.length : 0,
       participants: [humanParticipant(req.user, 'A')],
@@ -192,7 +195,9 @@ router.post('/lobbies/:id/join', validate(joinSchema), async (req, res) => {
             {
               $size: { $filter: { input: '$participants', cond: { $eq: ['$$this.team', team] } } },
             },
-            '$teamSize',
+            {
+              $cond: [{ $eq: [team, 'B'] }, { $ifNull: ['$teamSizeB', '$teamSize'] }, '$teamSize'],
+            },
           ],
         },
       },
@@ -237,10 +242,8 @@ router.post('/lobbies/:id/start', async (req, res) => {
       return res.status(403).json({ error: 'Розпочати бій може лише організатор' });
     }
     const count = (t) => lobby.participants.filter((p) => p.team === t).length;
-    if (lobby.mode === 'pvp' && (count('A') < 1 || count('A') !== count('B'))) {
-      return res
-        .status(400)
-        .json({ error: 'Команди мають бути однакового розміру (мінімум 1 на 1)' });
+    if (lobby.mode === 'pvp' && (count('A') < 1 || count('B') < 1)) {
+      return res.status(400).json({ error: 'У кожній команді має бути мінімум 1 гравець' });
     }
 
     // Знімок актуальних характеристик і HP на момент старту

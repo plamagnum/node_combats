@@ -105,7 +105,7 @@ function renderLobby(b) {
       (t) =>
         `<div><h4>${b.mode === 'pvp' ? `Команда ${t}` : 'Загін'} (${
           b.participants.filter((p) => p.team === t).length
-        }/${b.teamSize})</h4>${b.participants
+        }/${t === 'B' ? b.teamSizeB : b.teamSize})</h4>${b.participants
           .filter((p) => p.team === t)
           .map((p) => memberCard(p, b, false))
           .join('')}</div>`,
@@ -196,7 +196,7 @@ function renderIdle(d) {
           (l) => `<div class="group-card"><div class="group-card-info"><strong>${
             l.mode === 'dungeon'
               ? `🏰 ${escapeHtml(l.dungeonName)}`
-              : `⚔️ PvP ${l.teamSize}×${l.teamSize}`
+              : `⚔️ PvP ${l.teamSize} проти ${l.teamSizeB}`
           }</strong><span class="muted">Організатор: ${escapeHtml(l.hostName)} • гравців: ${l.participants.length}</span>
           ${
             l.mode === 'pvp'
@@ -209,8 +209,10 @@ function renderIdle(d) {
     : '<p class="muted">Відкритих лобі немає.</p>';
   return `<div class="panel"><div class="panel-header"><h2>Підземелля з босами</h2></div><div class="group-list">${dungeons}</div></div>
     <div class="panel"><div class="panel-header"><h2>Груповий PvP</h2></div>
-      <div class="group-actions"><label>Розмір команди
+      <div class="group-actions"><label>Команда A
         <select id="group-size"><option>1</option><option selected>2</option><option>3</option></select></label>
+        <label>Команда B
+        <select id="group-size-b"><option>1</option><option selected>2</option><option>3</option></select></label>
         <button id="group-create-pvp" class="btn btn-primary" type="button">Створити лобі</button></div></div>
     <div class="panel"><div class="panel-header"><h2>Відкриті лобі</h2></div><div class="group-list">${lobbies}</div></div>`;
 }
@@ -264,7 +266,11 @@ function bindGroup(root, b) {
     );
   const on = (id, fn) => root.querySelector(`#${id}`)?.addEventListener('click', fn);
   on('group-create-pvp', () =>
-    groupSend('/api/group/lobbies', { mode: 'pvp', teamSize: Number($('group-size').value) }),
+    groupSend('/api/group/lobbies', {
+      mode: 'pvp',
+      teamSize: Number($('group-size').value),
+      teamSizeB: Number($('group-size-b').value),
+    }),
   );
   if (!b) return;
   on('group-start', () => groupSend(`/api/group/lobbies/${b.id}/start`));
